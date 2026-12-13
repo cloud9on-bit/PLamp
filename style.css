@@ -1,0 +1,29 @@
+html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; cursor:none;
+  font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color:#fff; }
+#scene { position:absolute; left:0; top:0; width:100%; height:100%; display:block; }
+#dim { position:absolute; left:0; top:0; width:100%; height:100%; background:#000; opacity:0; pointer-events:none; transition:opacity .3s; }
+.hidden { display:none !important; }
+
+#hud { position:absolute; left:50%; bottom:6%; transform:translateX(-50%); -webkit-transform:translateX(-50%);
+  background:rgba(0,0,0,.55); padding:14px 28px; border-radius:14px; text-align:center; font-size:28px; }
+#hud-bright { font-size:20px; opacity:.8; margin-top:6px; letter-spacing:2px; }
+
+#help { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); -webkit-transform:translate(-50%,-50%);
+  background:rgba(0,0,0,.8); padding:30px 50px; border-radius:18px; font-size:26px; line-height:1.6; }
+#help h1 { margin:0 0 10px; font-size:40px; }
+#help p { margin:4px 0; }
+#help .small { font-size:18px; opacity:.7; margin-top:14px; }
+
+#cards { position:absolute; left:0; top:0; width:100%; height:100%; display:flex; display:-webkit-flex;
+  align-items:center; -webkit-align-items:center; justify-content:center; -webkit-justify-content:center; }
+#card { width:70%; min-height:45%; padding:40px; box-sizing:border-box; border-radius:28px;
+  background:rgba(20,30,50,.85); box-shadow:0 10px 60px rgba(0,0,0,.6);
+  display:flex; display:-webkit-flex; flex-direction:column; -webkit-flex-direction:column;
+  align-items:center; -webkit-align-items:center; justify-content:center; -webkit-justify-content:center;
+  text-align:center; transition:transform .5s, background .5s; -webkit-transition:-webkit-transform .5s, background .5s; }
+#card.back { background:rgba(40,70,50,.88); }
+#card.flipping { transform:scaleX(0); -webkit-transform:scaleX(0); }
+.side-label { font-size:22px; opacity:.6; margin-bottom:20px; letter-spacing:3px; }
+#card-text { font-size:64px; line-height:1.35; word-break:keep-all; white-space:pre-line; }
+#card-count { position:absolute; bottom:5%; width:100%; text-align:center; font-size:22px; opacity:.5; }
+#card-count.paused::after { content:"  ⏸ 일시정지"; }

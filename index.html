@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PLamp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="cards" class="hidden">
+  <div id="card">
+    <div id="card-side" class="side-label">앞면</div>
+    <div id="card-text"></div>
+  </div>
+  <div id="card-count"></div>
+</div>
+
+<div id="dim"></div>
+
+<div id="hud" class="hidden">
+  <div id="hud-mode"></div>
+  <div id="hud-bright"></div>
+</div>
+
+<div id="help" class="hidden">
+  <h1>PLamp</h1>
+  <p>◀ ▶ &nbsp;모드 바꾸기 (수족관 · 블리스 힐 · 암기장)</p>
+  <p>▲ ▼ &nbsp;밝기 조절</p>
+  <p>OK &nbsp;암기장: 카드 뒤집기 / 일시정지 해제</p>
+  <p>1 2 3 &nbsp;모드 바로 가기</p>
+  <p>뒤로 / H &nbsp;이 도움말 열기·닫기</p>
+  <p class="small">카드는 cards.txt 파일에서 읽어요. 한 줄에 "앞면 | 뒷면"</p>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
