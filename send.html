@@ -2,112 +2,216 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PLamp · 그림 보내기</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PLamp · 그림 스캔</title>
 <style>
-  body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background:#0f1b2d; color:#fff; text-align:center; }
-  header { padding:22px 16px 6px; font-size:22px; font-weight:700; }
-  #status { font-size:14px; opacity:.75; min-height:20px; padding:0 16px; }
-  .btns { display:flex; gap:12px; padding:16px; }
-  .btn { flex:1; display:block; padding:22px 8px; border-radius:16px; font-size:18px; font-weight:600; border:0; color:#fff; cursor:pointer; }
-  .cam { background:#ff8c42; } .gal { background:#4c8df0; } .send { background:#2fb36b; width:calc(100% - 32px); margin:0 16px; flex:none; }
-  .btn:disabled { opacity:.4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; background:#0f1b2d; color:#fff; text-align:center; }
+  header { padding:14px 16px 4px; font-size:20px; font-weight:700; }
+  #status { font-size:13px; opacity:.75; min-height:18px; padding:0 16px 8px; }
+  .stage { display:none; } .stage.on { display:block; }
+  #camwrap { position:relative; margin:0 12px; border-radius:16px; overflow:hidden; background:#000; aspect-ratio:3/4; }
+  #video, #overlay { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; }
+  #tip { position:absolute; left:0; right:0; bottom:10px; font-size:15px; text-shadow:0 1px 4px #000; }
+  #ring { position:absolute; left:50%; top:50%; width:70px; height:70px; margin:-35px 0 0 -35px; border-radius:50%;
+          border:5px solid rgba(255,255,255,.25); border-top-color:#3ddc84; display:none; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .bar { display:flex; align-items:center; justify-content:space-around; padding:14px 12px; }
+  .small-btn { background:none; border:1px solid #567; color:#fff; border-radius:12px; padding:10px 12px; font-size:14px; min-width:84px; }
+  .small-btn.on { background:#2fb36b; border-color:#2fb36b; }
+  #shutter { width:76px; height:76px; border-radius:50%; border:6px solid #fff; background:#ff8c42; }
   input[type=file] { display:none; }
-  #preview { margin:8px 16px; border-radius:16px; min-height:180px; display:flex; align-items:center; justify-content:center;
-    background-color:#ddd; background-image:linear-gradient(45deg,#bbb 25%,transparent 25%,transparent 75%,#bbb 75%),linear-gradient(45deg,#bbb 25%,transparent 25%,transparent 75%,#bbb 75%);
+  #preview { margin:0 12px; border-radius:16px; min-height:200px; display:flex; align-items:center; justify-content:center; padding:10px;
+    background-color:#dfe; background-image:linear-gradient(45deg,#bcd 25%,transparent 25%,transparent 75%,#bcd 75%),linear-gradient(45deg,#bcd 25%,transparent 25%,transparent 75%,#bcd 75%);
     background-size:24px 24px; background-position:0 0,12px 12px; }
-  #preview canvas { max-width:100%; max-height:46vh; }
-  #preview .hint { color:#333; font-size:15px; padding:20px; }
-  .row { padding:10px 20px; font-size:15px; display:flex; align-items:center; gap:10px; }
+  #preview canvas { max-width:100%; max-height:44vh; }
+  #preview .hint { color:#234; font-size:15px; }
+  .row { padding:10px 18px; font-size:15px; display:flex; align-items:center; gap:10px; }
   .row input { flex:1; }
-.seg { display:flex; flex:1; gap:8px; } .seg button { flex:1; padding:10px; border-radius:10px; border:1px solid #567; background:none; color:#fff; font-size:15px; }
+  .seg { display:flex; flex:1; gap:8px; } .seg button { flex:1; padding:10px; border-radius:10px; border:1px solid #567; background:none; color:#fff; font-size:15px; }
   .seg button.on { background:#4c8df0; border-color:#4c8df0; }
-  .link { background:none; border:0; color:#9ab; text-decoration:underline; font-size:14px; margin:22px 0 30px; }
+  .big { display:block; width:calc(100% - 24px); margin:8px 12px; padding:18px; border-radius:16px; border:0; font-size:18px; font-weight:700; color:#fff; }
+  .send { background:#2fb36b; } .again { background:#3a4a63; }
+  .big:disabled { opacity:.4; }
+  .link { background:none; border:0; color:#9ab; text-decoration:underline; font-size:13px; margin:18px 0 30px; }
 </style>
 </head>
 <body>
-<header>🎨 아이 그림 보내기</header>
+<header>🎨 아이 그림 스캔</header>
 <div id="status">프로젝터에 연결하는 중…</div>
 
-<div class="btns">
-  <label class="btn cam">📷 사진 찍기<input id="cam" type="file" accept="image/*" capture="environment"></label>
-  <label class="btn gal">🖼️ 사진첩<input id="gal" type="file" accept="image/*"></label>
+<!-- 1. live scanner -->
+<div id="s-cam" class="stage on">
+  <div id="camwrap">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div id="ring"></div>
+    <div id="tip">흰 종이 전체가 화면에 들어오게 비춰 주세요</div>
+  </div>
+  <div class="bar">
+    <label class="small-btn">🖼️ 사진첩<input id="gal" type="file" accept="image/*"></label>
+    <button id="shutter" aria-label="찍기"></button>
+    <button id="auto" class="small-btn on">자동 찍기</button>
+  </div>
 </div>
 
-<div id="preview"><div class="hint">흰 종이에 그린 그림을 밝은 곳에서 찍어 주세요.<br>종이 배경은 자동으로 지워져요.</div></div>
-<div class="row" id="tol-row" style="display:none">배경 지우기 <input id="tol" type="range" min="0" max="100" value="50"> 강하게</div>
-<div class="row" id="face-row" style="display:none">그림이 보는 쪽
-  <span class="seg"><button data-f="-1">◀ 왼쪽</button><button data-f="1" class="on">오른쪽 ▶</button></span></div>
-<button id="send" class="btn send" disabled>프로젝터로 보내기</button>
+<!-- 2. result -->
+<div id="s-res" class="stage">
+  <div id="preview"></div>
+  <div class="row">배경 지우기 <input id="tol" type="range" min="0" max="100" value="50"> 강하게</div>
+  <div class="row">그림이 보는 쪽
+    <span class="seg"><button data-f="-1">◀ 왼쪽</button><button data-f="1" class="on">오른쪽 ▶</button></span></div>
+  <button id="send" class="big send" disabled>프로젝터로 보내기</button>
+  <button id="again" class="big again">다시 찍기</button>
+</div>
+
 <button id="clear" class="link">프로젝터의 그림 모두 지우기</button>
 
 <script src="vendor/peerjs.min.js"></script>
 <script src="drawings.js"></script>
+<script src="scanner.js"></script>
 <script>
 (function () {
   var to = (location.search.match(/[?&]to=([\w-]+)/) || [])[1];
-  var st = document.getElementById('status'), pv = document.getElementById('preview'),
-      sendBtn = document.getElementById('send'), tol = document.getElementById('tol'), tolRow = document.getElementById('tol-row');
-  var face = 1, img = null, out = null, conn = null, peer = null, pending = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var st = $('status'), video = $('video'), ov = $('overlay'), octx = ov.getContext('2d'), tip = $('tip'), ring = $('ring');
+  var face = 1, flat = null, out = null, conn = null, peer = null, pending = null, autoOn = true, stream = null;
 
   function status(t) { st.textContent = t; }
-  if (!to) { status('프로젝터 화면의 QR 코드로 열어 주세요.'); }
+  function stage(name) { $('s-cam').className = 'stage' + (name === 'cam' ? ' on' : ''); $('s-res').className = 'stage' + (name === 'res' ? ' on' : ''); }
 
+  /* ---- connection to projector ---- */
+  if (!to) status('프로젝터 화면의 QR 코드로 열어 주세요.');
   function connect(cb) {
     if (conn && conn.open) return cb(conn);
     pending = cb;
+    if (!window.Peer) { status('이 브라우저에서는 보낼 수 없어요.'); return; }
     if (!peer) {
       peer = new Peer({ debug: 0 });
-      peer.on('error', function (e) { status('연결이 안 돼요: 프로젝터에서 PLamp가 켜져 있는지 확인해 주세요. (' + (e && e.type) + ')'); sendBtn.disabled = !out; });
-      peer.on('open', function () { open(); });
+      peer.on('error', function (e) { status('연결이 안 돼요. 프로젝터에서 PLamp가 켜져 있는지 확인해 주세요. (' + (e && e.type) + ')'); $('send').disabled = !out; $('send').textContent = '프로젝터로 보내기'; });
+      peer.on('open', open);
     } else if (peer.open) open();
     function open() {
       conn = peer.connect(to, { reliable: true });
       conn.on('open', function () { status('프로젝터와 연결됐어요 ✅'); var p = pending; pending = null; if (p) p(conn); });
       conn.on('data', function (m) {
-        if (m && m.t === 'ok') { status('보냈어요! 프로젝터에 그림이 ' + m.count + '개 있어요 🐠'); sendBtn.textContent = '프로젝터로 보내기'; sendBtn.disabled = !out; }
+        if (m && m.t === 'ok') { status('프로젝터에 그림이 ' + m.count + '개 있어요 🐠'); }
+        if (m && m.t === 'ok' && sending) { sending = false; $('send').textContent = '보냈어요! ✨'; setTimeout(function () { stage('cam'); startCam(); }, 1200); }
       });
       conn.on('close', function () { conn = null; });
     }
   }
   if (to) connect(function (c) { c.send({ t: 'hello' }); });
 
-  function render() {
-    if (!img) return;
-    out = PLampDraw.cutout(img, +tol.value);
-    pv.innerHTML = '';
-    if (!out) { pv.innerHTML = '<div class="hint">그림을 찾지 못했어요. 배경 지우기를 약하게 해 보세요.</div>'; sendBtn.disabled = true; return; }
-    pv.appendChild(out); sendBtn.disabled = !to;
+  /* ---- live scanner ---- */
+  var small = document.createElement('canvas'), sctx = small.getContext('2d', { willReadFrequently: true }), SW = 200;
+  var lastQ = null, steadySince = 0, loopT = null, STEADY_MS = 1300;
+
+  function startCam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { tip.textContent = '이 브라우저는 카메라를 바로 쓸 수 없어요. 사진첩을 써 주세요.'; return; }
+    if (stream) { video.play(); loop(); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false })
+      .then(function (s) { stream = s; video.srcObject = s; video.play(); video.onloadedmetadata = function () { loop(); }; })
+      .catch(function () { tip.textContent = '카메라를 쓸 수 없어요. 권한을 허용하거나 사진첩을 써 주세요.'; });
   }
-  function onFile(e) {
-    var f = e.target.files && e.target.files[0]; if (!f) return;
-    pv.innerHTML = '<div class="hint">그림을 오려내는 중…</div>';
+  function stopLoop() { clearTimeout(loopT); loopT = null; ring.style.display = 'none'; }
+
+  // map a point from video pixels to overlay (object-fit: cover) pixels
+  function toOverlay(p) {
+    var vw = video.videoWidth, vh = video.videoHeight, cw = ov.width, ch = ov.height, s = Math.max(cw / vw, ch / vh);
+    return [p[0] * s + (cw - vw * s) / 2, p[1] * s + (ch - vh * s) / 2];
+  }
+
+  function loop() {
+    stopLoop();
+    if (!video.videoWidth) { loopT = setTimeout(loop, 200); return; }
+    var r = window.devicePixelRatio || 1;
+    ov.width = ov.clientWidth * r; ov.height = ov.clientHeight * r;
+    var vw = video.videoWidth, vh = video.videoHeight, sh = Math.round(vh * SW / vw);
+    small.width = SW; small.height = sh; sctx.drawImage(video, 0, 0, SW, sh);
+    var q = PLampScan.findPaper(sctx, SW, sh), f = vw / SW;
+    octx.clearRect(0, 0, ov.width, ov.height);
+    if (q) {
+      var vq = q.map(function (p) { return [p[0] * f, p[1] * f]; });
+      var moved = lastQ ? Math.max.apply(null, vq.map(function (p, i) { return PLampScan.dist(p, lastQ[i]); })) / vw : 1;
+      if (moved > 0.02) steadySince = Date.now();
+      lastQ = vq;
+      var held = Date.now() - steadySince;
+      octx.lineWidth = 4 * r; octx.strokeStyle = held > 400 ? '#3ddc84' : '#ffd166'; octx.fillStyle = 'rgba(61,220,132,0.12)';
+      octx.beginPath(); vq.forEach(function (p, i) { var o = toOverlay(p); if (i) octx.lineTo(o[0], o[1]); else octx.moveTo(o[0], o[1]); }); octx.closePath(); octx.fill(); octx.stroke();
+      tip.textContent = autoOn ? '그대로 잠깐만 멈춰 주세요…' : '종이를 찾았어요. 버튼을 눌러 찍어 주세요';
+      ring.style.display = autoOn && held > 400 ? 'block' : 'none';
+      if (autoOn && held > STEADY_MS) { capture(); return; }
+    } else {
+      lastQ = null; steadySince = Date.now(); ring.style.display = 'none';
+      tip.textContent = '흰 종이 전체가 화면에 들어오게 비춰 주세요';
+    }
+    loopT = setTimeout(loop, 120);
+  }
+
+  function capture() {
+    stopLoop();
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw) return;
+    var full = document.createElement('canvas'); full.width = vw; full.height = vh;
+    full.getContext('2d').drawImage(video, 0, 0);
+    if (navigator.vibrate) navigator.vibrate(40);
+    flat = lastQ ? PLampScan.flatten(full, lastQ, 1200) : full;
+    video.pause();
+    showResult();
+  }
+
+  function showResult() {
+    stage('res'); $('preview').innerHTML = '<div class="hint">그림을 오려내는 중…</div>';
+    $('send').textContent = '프로젝터로 보내기';
+    setTimeout(render, 30);
+  }
+  function render() {
+    if (!flat) return;
+    out = PLampDraw.cutout(flat, +$('tol').value);
+    var pv = $('preview'); pv.innerHTML = '';
+    if (!out) { pv.innerHTML = '<div class="hint">그림을 찾지 못했어요. 배경 지우기를 약하게 해 보세요.</div>'; $('send').disabled = true; return; }
+    pv.appendChild(out); $('send').disabled = !to;
+  }
+
+  $('shutter').addEventListener('click', capture);
+  $('auto').addEventListener('click', function () { autoOn = !autoOn; this.className = 'small-btn' + (autoOn ? ' on' : ''); steadySince = Date.now(); });
+  $('gal').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return; stopLoop();
     PLampDraw.fileToImage(f, function (err, im) {
-      if (err) { pv.innerHTML = '<div class="hint">사진을 열 수 없어요.</div>'; return; }
-      img = im; tolRow.style.display = ''; document.getElementById('face-row').style.display = ''; setTimeout(render, 30);
+      if (err) { status('사진을 열 수 없어요.'); return; }
+      var c = document.createElement('canvas'), s = Math.min(1, 1600 / Math.max(im.width, im.height));
+      c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      // try to find and flatten the paper in the gallery photo too
+      var sm = document.createElement('canvas'), sw = 200, sh = Math.round(c.height * 200 / c.width); sm.width = sw; sm.height = sh;
+      var sc = sm.getContext('2d'); sc.drawImage(c, 0, 0, sw, sh);
+      var q = PLampScan.findPaper(sc, sw, sh), k = c.width / sw;
+      flat = q ? PLampScan.flatten(c, q.map(function (p) { return [p[0] * k, p[1] * k]; }), 1200) : c;
+      showResult();
     });
     e.target.value = '';
-  }
-  document.getElementById('cam').addEventListener('change', onFile);
-  document.getElementById('gal').addEventListener('change', onFile);
-  var tt = null;
-  tol.addEventListener('input', function () { clearTimeout(tt); tt = setTimeout(render, 120); });
-
-  sendBtn.addEventListener('click', function () {
-    if (!out || !to) return;
-    sendBtn.disabled = true; sendBtn.textContent = '보내는 중…';
-    var data = out.toDataURL('image/png');
-    connect(function (c) { c.send({ t: 'add', img: data, face: face }); });
   });
+  var tt = null;
+  $('tol').addEventListener('input', function () { clearTimeout(tt); tt = setTimeout(render, 120); });
   var segBtns = document.querySelectorAll('.seg button');
   for (var i = 0; i < segBtns.length; i++) segBtns[i].addEventListener('click', function () {
     for (var j = 0; j < segBtns.length; j++) segBtns[j].className = '';
     this.className = 'on'; face = +this.getAttribute('data-f');
   });
-  document.getElementById('clear').addEventListener('click', function () {
+  var sending = false;
+  $('send').addEventListener('click', function () {
+    if (!out || !to) return;
+    sending = true; this.disabled = true; this.textContent = '보내는 중…';
+    var data = out.toDataURL('image/png');
+    connect(function (c) { c.send({ t: 'add', img: data, face: face }); });
+  });
+  $('again').addEventListener('click', function () { stage('cam'); startCam(); });
+  $('clear').addEventListener('click', function () {
     if (!to || !confirm('프로젝터에 있는 그림을 모두 지울까요?')) return;
     connect(function (c) { c.send({ t: 'clear' }); });
   });
+
+  startCam();
 })();
 </script>
 </body>

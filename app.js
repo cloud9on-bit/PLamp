@@ -109,10 +109,33 @@
         ctx.save(); ctx.translate(bx, by); ctx.rotate(rot);
         if (a.dir !== a.face && !intro) ctx.scale(-1, 1);   // turn the drawing to face where it moves
         ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
-        ctx.drawImage(im, -wdt / 2, -hgt / 2, wdt, hgt);
+        var buf = this.bend(a, im, wdt, hgt,
+          where === 'water' ? t * 4 + a.ph : sky ? t * 1.5 + a.ph : t * 4.4 + a.ph,
+          where === 'water' ? 0.07 : sky ? 0.03 : 0.02,
+          where === 'water' || sky ? 0 : 0.05 * Math.sin(t * 4.4 + a.ph));
+        ctx.drawImage(buf, -buf.width / 2, -buf.height / 2);
         ctx.restore();
       }
     }
+  };
+
+  // draw the sprite as vertical strips bent by a travelling wave: the tail (side opposite the
+  // way it faces) swings most, the head least. squash: extra vertical stretch for hopping.
+  // bend the sprite into an offscreen canvas: vertical strips moved by a travelling wave, the tail
+  // (side opposite the way it faces) swings most, the head least. squash: extra stretch for hopping.
+  Actors.bend = function (a, im, w, h, ph, amp, squash) {
+    var pad = Math.ceil(h * (amp + Math.abs(squash)) + 4), bw = Math.ceil(w), bh = Math.ceil(h + pad * 2);
+    var c = a.buf || (a.buf = document.createElement('canvas'));
+    if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
+    var b = c.getContext('2d'); b.clearRect(0, 0, bw, bh);
+    var N = 16, iw = im.naturalWidth, ih = im.naturalHeight, sh = h * (1 + squash), top = pad + h - sh;
+    for (var i = 0; i < N; i++) {
+      var u = (i + 0.5) / N, fromHead = a.face === 1 ? 1 - u : u;
+      var off = Math.sin(ph - fromHead * 3) * amp * h * fromHead * fromHead;
+      var sx = Math.floor(iw * i / N), sw = Math.min(Math.ceil(iw / N) + 1, iw - sx);
+      b.drawImage(im, sx, 0, sw, ih, w * i / N, top + off, w / N + 0.6, sh);
+    }
+    return c;
   };
 
   /* ---------------- Aquarium ---------------- */
