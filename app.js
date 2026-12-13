@@ -45,6 +45,24 @@
     ctx.drawImage(im, dx, dy, dw, dh);
   }
 
+  /* Optional looping background video per mode (video/aquarium.mp4, video/hill.mp4).
+     If the file is missing or can't play, the photo + drawn animation is used instead. */
+  var VIDEO_SRC = { aquarium: 'video/aquarium.mp4', hill: 'video/hill.mp4' };
+  var videoEl = document.getElementById('bg'), videoOk = {}, videoBad = {}, videoMode = null;
+  function syncVideo() {
+    var m = state.mode;
+    if (!VIDEO_SRC[m] || videoBad[m]) { videoEl.style.display = 'none'; try { videoEl.pause(); } catch (e) {} videoMode = null; return; }
+    if (videoMode !== m) {
+      videoMode = m;
+      videoEl.style.display = 'none';
+      videoEl.src = VIDEO_SRC[m];
+      try { var pr = videoEl.play(); if (pr && pr['catch']) pr['catch'](function () {}); } catch (e) {}
+    } else if (videoOk[m]) { videoEl.style.display = 'block'; try { videoEl.play(); } catch (e) {} }
+  }
+  videoEl.addEventListener('playing', function () { if (videoMode) { videoOk[videoMode] = true; videoEl.style.display = 'block'; } });
+  videoEl.addEventListener('error', function () { if (videoMode) { videoBad[videoMode] = true; videoOk[videoMode] = false; } videoEl.style.display = 'none'; videoMode = null; });
+  function usingVideo() { return videoMode === state.mode && videoOk[state.mode]; }
+
   function rand(a, b) { return a + Math.random() * (b - a); }
 
   /* ---------------- Aquarium ---------------- */
@@ -86,10 +104,20 @@
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.stroke();
       }
     },
+    drawBubbles: function (t, dt) {
+      ctx.strokeStyle = 'rgba(230,250,255,0.6)'; ctx.lineWidth = 1.2;
+      for (var k = 0; k < this.bubbles.length; k++) {
+        var b = this.bubbles[k];
+        b.y -= b.v * dt; b.x += Math.sin(t * 2 + b.ph) * 0.3;
+        if (b.y < -10) this.bubbles[k] = this.newBubble(false);
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.stroke();
+      }
+    },
     newBubble: function (any) {
       return { x: rand(0, W), y: any ? rand(0, H) : H + 10, r: rand(1.5, 5), v: rand(25, 60), ph: rand(0, 6.28) };
     },
     draw: function (t, dt) {
+      if (usingVideo()) { ctx.clearRect(0, 0, W, H); return this.drawBubbles(t, dt); }
       if (IMG.aquarium.ok) return this.drawPhoto(t, dt);
       var g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#0b4f75'); g.addColorStop(0.55, '#06304f'); g.addColorStop(1, '#021526');
@@ -194,6 +222,7 @@
       ctx.fill();
     },
     draw: function (t, dt) {
+      if (usingVideo()) { ctx.clearRect(0, 0, W, H); return; }
       if (IMG.hill.ok) {
         drawCover(IMG.hill, t, 0.025, 0.01);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -333,6 +362,7 @@
     if (state.mode === 'cards' && m !== 'cards') Cards.leave();
     state.mode = m; store.set('mode', m);
     if (m === 'cards') Cards.enter();
+    syncVideo();
     showHud();
   }
   function shiftMode(d) { setMode(MODES[(MODES.indexOf(state.mode) + d + MODES.length) % MODES.length]); }
@@ -376,7 +406,7 @@
   }
 
   window.addEventListener('resize', resize);
-  resize(); applyBright(); Cards.load();
+  resize(); applyBright(); Cards.load(); syncVideo();
   if (state.mode === 'cards') Cards.enter();
   showHud();
   frame();

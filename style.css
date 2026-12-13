@@ -1,5 +1,6 @@
 html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; cursor:none;
   font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color:#fff; }
+#bg { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; display:none; background:#000; }
 #scene { position:absolute; left:0; top:0; width:100%; height:100%; display:block; }
 #dim { position:absolute; left:0; top:0; width:100%; height:100%; background:#000; opacity:0; pointer-events:none; transition:opacity .3s; }
 .hidden { display:none !important; }
