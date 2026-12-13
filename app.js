@@ -34,6 +34,17 @@
     Aquarium.init(); Hill.init();
   }
 
+  function loadImg(src) { var im = new Image(); im.ok = false; im.onload = function () { im.ok = true; }; im.src = src; return im; }
+  var IMG = { aquarium: loadImg('img/aquarium.jpg'), hill: loadImg('img/hill.jpg') };
+  // draw image to cover the screen, with a slow zoom/pan ("ken burns") so the still picture breathes
+  function drawCover(im, t, zoomAmp, panAmp) {
+    var z = 1.04 + zoomAmp * Math.sin(t * 0.03);
+    var s = Math.max(W / im.width, H / im.height) * z;
+    var dw = im.width * s, dh = im.height * s;
+    var dx = (W - dw) / 2 + Math.sin(t * 0.021) * panAmp * W, dy = (H - dh) / 2 + Math.cos(t * 0.017) * panAmp * 0.5 * H;
+    ctx.drawImage(im, dx, dy, dw, dh);
+  }
+
   function rand(a, b) { return a + Math.random() * (b - a); }
 
   /* ---------------- Aquarium ---------------- */
@@ -53,10 +64,33 @@
       for (i = 0; i < wn; i++) this.weeds.push({ x: rand(0, W), h: rand(H * 0.12, H * 0.38), w: rand(6, 14), ph: rand(0, 6.28),
         col: Math.random() < 0.5 ? '#1f7a4d' : '#2d9b5a' });
     },
+    drawPhoto: function (t, dt) {
+      drawCover(IMG.aquarium, t, 0.02, 0.008);
+      // soft moving caustic light from the surface
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (var i = 0; i < 3; i++) {
+        var x = W * (0.15 + i * 0.12) + Math.sin(t * 0.2 + i * 2) * W * 0.05;
+        var lg = ctx.createLinearGradient(0, 0, 0, H * 0.8);
+        lg.addColorStop(0, 'rgba(180,240,255,' + (0.05 + 0.03 * Math.sin(t * 0.5 + i)) + ')'); lg.addColorStop(1, 'rgba(180,240,255,0)');
+        ctx.fillStyle = lg; ctx.beginPath();
+        ctx.moveTo(x - 25, 0); ctx.lineTo(x + 25, 0); ctx.lineTo(x + 220, H * 0.8); ctx.lineTo(x + 40, H * 0.8); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      var k;
+      for (k = 0; k < this.fish.length; k++) this.drawFish(this.fish[k], t, dt);
+      ctx.strokeStyle = 'rgba(230,250,255,0.6)'; ctx.lineWidth = 1.2;
+      for (k = 0; k < this.bubbles.length; k++) {
+        var b = this.bubbles[k];
+        b.y -= b.v * dt; b.x += Math.sin(t * 2 + b.ph) * 0.3;
+        if (b.y < -10) this.bubbles[k] = this.newBubble(false);
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.stroke();
+      }
+    },
     newBubble: function (any) {
       return { x: rand(0, W), y: any ? rand(0, H) : H + 10, r: rand(1.5, 5), v: rand(25, 60), ph: rand(0, 6.28) };
     },
     draw: function (t, dt) {
+      if (IMG.aquarium.ok) return this.drawPhoto(t, dt);
       var g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#0b4f75'); g.addColorStop(0.55, '#06304f'); g.addColorStop(1, '#021526');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -160,6 +194,16 @@
       ctx.fill();
     },
     draw: function (t, dt) {
+      if (IMG.hill.ok) {
+        drawCover(IMG.hill, t, 0.025, 0.01);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        var px = ((t * 0.04) % 1.8 - 0.4) * W;
+        var pg = ctx.createLinearGradient(px - 260, 0, px + 260, 0);
+        pg.addColorStop(0, 'rgba(255,255,200,0)'); pg.addColorStop(0.5, 'rgba(255,255,200,0.06)'); pg.addColorStop(1, 'rgba(255,255,200,0)');
+        ctx.fillStyle = pg; ctx.fillRect(0, H * 0.45, W, H * 0.55);
+        ctx.restore();
+        return;
+      }
       // sky: soft blue that slowly breathes
       var shift = Math.sin(t * 0.02) * 8;
       var g = ctx.createLinearGradient(0, 0, 0, H * 0.75);
