@@ -18,6 +18,10 @@
   <div id="card-count"></div>
 </div>
 
+<div id="qr-big" class="hidden"><div id="qr2"></div><div class="qr-cap">📱 휴대폰 카메라로 찍어서<br>아이 그림을 보내 주세요</div><div id="peer-state" class="qr-cap small"></div></div>
+<div id="toast" class="hidden"></div>
+<input id="file" type="file" accept="image/*" style="display:none">
+
 <div id="dim"></div>
 
 <div id="hud" class="hidden">
@@ -32,9 +36,14 @@
   <p>OK &nbsp;암기장: 카드 뒤집기 / 일시정지 해제</p>
   <p>1 2 3 &nbsp;모드 바로 가기</p>
   <p>뒤로 / H &nbsp;이 도움말 열기·닫기</p>
+  <div id="qr-box"><div id="qr"></div><div id="qr-text">휴대폰으로 QR을 찍으면<br>아이 그림을 보낼 수 있어요</div></div>
+  <p class="small">Q / 빨간 버튼: QR 크게 보기 · G / 초록 버튼: 이 기기에서 그림 고르기 · X: 그림 모두 지우기</p>
   <p class="small">카드는 cards.txt 파일에서 읽어요. 한 줄에 "앞면 | 뒷면"</p>
 </div>
 
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="drawings.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

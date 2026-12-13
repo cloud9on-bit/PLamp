@@ -65,6 +65,56 @@
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
+  /* ---------------- Children's drawings as actors ---------------- */
+  var Actors = {
+    list: [],
+    reload: function (newId) {
+      var old = {}, i, self = this;
+      for (i = 0; i < this.list.length; i++) old[this.list[i].id] = this.list[i];
+      var data = window.PLampDraw ? PLampDraw.list() : [], out = [];
+      for (i = 0; i < data.length; i++) {
+        var d = data[i];
+        if (old[d.id]) { out.push(old[d.id]); continue; }
+        var im = new Image(); im.src = d.src;
+        out.push({ id: d.id, im: im, x: rand(0.1, 0.9), y: rand(0.2, 0.7), dir: Math.random() < 0.5 ? -1 : 1,
+          v: rand(0.025, 0.05), ph: rand(0, 6.28), size: rand(0.16, 0.24), born: d.id === newId ? -1 : 0, idx: out.length, face: d.face === -1 ? -1 : 1 });
+      }
+      this.list = out;
+    },
+    // where: 'water' or 'meadow'
+    draw: function (t, dt, where) {
+      for (var i = 0; i < this.list.length; i++) {
+        var a = this.list[i], im = a.im;
+        if (!im.complete || !im.naturalWidth) continue;
+        if (a.born === -1) a.born = t;
+        var age = a.born ? t - a.born : 99, intro = age < 3 ? 1 - age / 3 : 0;   // 1 -> 0 during entrance
+        var sky = where === 'meadow' && a.idx % 3 === 2;
+        a.x += a.v * a.dir * dt * (where === 'water' ? 1 : 0.6) * (1 - intro);
+        if (a.x > 1.1) a.dir = -1; if (a.x < -0.1) a.dir = 1;
+        var bx = a.x * W, by, rot = 0, hgt = H * a.size;
+        if (where === 'water') {
+          by = a.y * H + Math.sin(t * 0.7 + a.ph) * H * 0.03; rot = Math.sin(t * 1.4 + a.ph) * 0.06;
+        } else if (sky) {
+          by = H * (0.15 + (a.y - 0.2) * 0.25) + Math.sin(t * 0.5 + a.ph) * H * 0.02; rot = Math.sin(t * 0.6 + a.ph) * 0.05;
+        } else {
+          var ground = H * (0.68 + ((a.idx * 0.137) % 1) * 0.2);
+          hgt *= 0.6 + (ground / H - 0.6) * 1.5;           // further up the hill = smaller
+          by = ground - hgt / 2 - Math.abs(Math.sin(t * 2.2 + a.ph)) * H * 0.03; rot = Math.sin(t * 2.2 + a.ph) * 0.05;
+        }
+        if (intro > 0) {                                      // pop in at the centre, then settle into place
+          var e = intro * intro;
+          bx = bx + (W / 2 - bx) * e; by = by + (H / 2 - by) * e; hgt = hgt + (H * 0.55 - hgt) * e; rot *= 1 - e;
+        }
+        var wdt = hgt * im.naturalWidth / im.naturalHeight;
+        ctx.save(); ctx.translate(bx, by); ctx.rotate(rot);
+        if (a.dir !== a.face && !intro) ctx.scale(-1, 1);   // turn the drawing to face where it moves
+        ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
+        ctx.drawImage(im, -wdt / 2, -hgt / 2, wdt, hgt);
+        ctx.restore();
+      }
+    }
+  };
+
   /* ---------------- Aquarium ---------------- */
   var Aquarium = {
     fish: [], bubbles: [], weeds: [],
@@ -96,6 +146,7 @@
       ctx.restore();
       var k;
       for (k = 0; k < this.fish.length; k++) this.drawFish(this.fish[k], t, dt);
+      Actors.draw(t, dt, 'water');
       ctx.strokeStyle = 'rgba(230,250,255,0.6)'; ctx.lineWidth = 1.2;
       for (k = 0; k < this.bubbles.length; k++) {
         var b = this.bubbles[k];
@@ -117,7 +168,7 @@
       return { x: rand(0, W), y: any ? rand(0, H) : H + 10, r: rand(1.5, 5), v: rand(25, 60), ph: rand(0, 6.28) };
     },
     draw: function (t, dt) {
-      if (usingVideo()) { ctx.clearRect(0, 0, W, H); return this.drawBubbles(t, dt); }
+      if (usingVideo()) { ctx.clearRect(0, 0, W, H); Actors.draw(t, dt, 'water'); return this.drawBubbles(t, dt); }
       if (IMG.aquarium.ok) return this.drawPhoto(t, dt);
       var g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#0b4f75'); g.addColorStop(0.55, '#06304f'); g.addColorStop(1, '#021526');
@@ -155,6 +206,7 @@
 
       // fish
       for (k = 0; k < this.fish.length; k++) this.drawFish(this.fish[k], t, dt);
+      Actors.draw(t, dt, 'water');
 
       // bubbles
       ctx.strokeStyle = 'rgba(220,240,255,0.55)'; ctx.lineWidth = 1.2;
@@ -222,7 +274,7 @@
       ctx.fill();
     },
     draw: function (t, dt) {
-      if (usingVideo()) { ctx.clearRect(0, 0, W, H); return; }
+      if (usingVideo()) { ctx.clearRect(0, 0, W, H); Actors.draw(t, dt, 'meadow'); return; }
       if (IMG.hill.ok) {
         drawCover(IMG.hill, t, 0.025, 0.01);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -231,6 +283,7 @@
         pg.addColorStop(0, 'rgba(255,255,200,0)'); pg.addColorStop(0.5, 'rgba(255,255,200,0.06)'); pg.addColorStop(1, 'rgba(255,255,200,0)');
         ctx.fillStyle = pg; ctx.fillRect(0, H * 0.45, W, H * 0.55);
         ctx.restore();
+        Actors.draw(t, dt, 'meadow');
         return;
       }
       // sky: soft blue that slowly breathes
@@ -270,6 +323,7 @@
       wg.addColorStop(0, 'rgba(255,255,200,0)'); wg.addColorStop(0.5, 'rgba(255,255,200,0.07)'); wg.addColorStop(1, 'rgba(255,255,200,0)');
       ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H);
       ctx.restore();
+      Actors.draw(t, dt, 'meadow');
     }
   };
 
@@ -345,6 +399,72 @@
     }
   };
 
+  /* ---------------- Receiving drawings (phone -> projector) ---------------- */
+  var toastEl = document.getElementById('toast'), toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.className = '';
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.className = 'hidden'; }, 3000);
+  }
+  function addDrawing(dataUrl, face) {
+    var arr = PLampDraw.add(dataUrl, face), id = arr.length ? arr[arr.length - 1].id : null;
+    Actors.reload(id);
+    if (state.mode === 'cards') setMode('aquarium');
+    toast('🎨 새 그림이 도착했어요!');
+    return arr.length;
+  }
+
+  var peerId = store.get('peerId', null);
+  if (!peerId) { peerId = 'plamp-' + Math.random().toString(36).slice(2, 10); store.set('peerId', peerId); }
+  var sendUrl = location.href.replace(/[?#].*$/, '').replace(/index\.html$/, '').replace(/\/?$/, '/') + 'send.html?to=' + peerId;
+  var peerStateEl = document.getElementById('peer-state');
+
+  function makeQr(el, cell) {
+    if (!window.qrcode) return;
+    try { var q = qrcode(0, 'M'); q.addData(sendUrl); q.make(); el.innerHTML = q.createImgTag(cell, 0); } catch (e) {}
+  }
+  makeQr(document.getElementById('qr'), 4);
+  makeQr(document.getElementById('qr2'), 6);
+
+  var peer = null, retry = 2000;
+  function startPeer() {
+    if (!window.Peer) { peerStateEl.textContent = '연결 기능을 쓸 수 없는 브라우저예요'; return; }
+    try { peer = new Peer(peerId, { debug: 0 }); } catch (e) { peerStateEl.textContent = '연결 실패'; return; }
+    peer.on('open', function () { retry = 2000; peerStateEl.textContent = '받을 준비 완료 · ' + peerId; });
+    peer.on('connection', function (conn) {
+      conn.on('data', function (msg) {
+        if (!msg || !msg.t) return;
+        if (msg.t === 'add' && typeof msg.img === 'string' && msg.img.indexOf('data:image/') === 0 && msg.img.length < 3000000) {
+          var n = addDrawing(msg.img, msg.face); conn.send({ t: 'ok', count: n });
+        } else if (msg.t === 'clear') {
+          PLampDraw.clear(); Actors.reload(); toast('그림을 모두 지웠어요'); conn.send({ t: 'ok', count: 0 });
+        } else if (msg.t === 'hello') {
+          conn.send({ t: 'ok', count: PLampDraw.list().length });
+        }
+      });
+    });
+    peer.on('disconnected', function () { peerStateEl.textContent = '다시 연결하는 중…'; try { peer.reconnect(); } catch (e) {} });
+    peer.on('error', function (err) {
+      peerStateEl.textContent = '연결 오류: ' + (err && err.type || '') + ' (다시 시도 중)';
+      if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'unavailable-id')) {
+        try { peer.destroy(); } catch (e) {}
+        setTimeout(startPeer, retry); retry = Math.min(retry * 2, 60000);
+      }
+    });
+  }
+
+  var fileEl = document.getElementById('file');
+  fileEl.addEventListener('change', function () {
+    var f = fileEl.files && fileEl.files[0]; if (!f) return;
+    PLampDraw.fileToImage(f, function (err, im) {
+      if (err) return toast('사진을 열 수 없어요');
+      var c = PLampDraw.cutout(im, 50);
+      if (!c) return toast('그림을 찾지 못했어요');
+      addDrawing(c.toDataURL('image/png'));
+    });
+    fileEl.value = '';
+  });
+  var qrBig = document.getElementById('qr-big');
+
   /* ---------------- UI ---------------- */
   var hudTimer = null;
   function showHud() {
@@ -380,7 +500,10 @@
     else if (k === 72 || k === 461 || k === 8 || k === 10009) {          // H / webOS back / backspace / Tizen back
       help.className = help.className ? '' : 'hidden';
     }
-    else if (k === 27) help.className = 'hidden';
+    else if (k === 27) { help.className = 'hidden'; qrBig.className = 'hidden'; }
+    else if (k === 81 || k === 403) qrBig.className = qrBig.className ? '' : 'hidden';   // Q / red
+    else if (k === 71 || k === 404) fileEl.click();                                        // G / green
+    else if (k === 88) { PLampDraw.clear(); Actors.reload(); toast('그림을 모두 지웠어요'); } // X
     else handled = false;
     if (handled && e.preventDefault) e.preventDefault();
   });
@@ -406,7 +529,8 @@
   }
 
   window.addEventListener('resize', resize);
-  resize(); applyBright(); Cards.load(); syncVideo();
+  resize(); applyBright(); Cards.load(); syncVideo(); Actors.reload(); startPeer();
+  if (!PLampDraw.list().length) { qrBig.className = ''; setTimeout(function () { qrBig.className = 'hidden'; }, 20000); }
   if (state.mode === 'cards') Cards.enter();
   showHud();
   frame();

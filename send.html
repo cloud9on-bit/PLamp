@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLamp · 그림 보내기</title>
+<style>
+  body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background:#0f1b2d; color:#fff; text-align:center; }
+  header { padding:22px 16px 6px; font-size:22px; font-weight:700; }
+  #status { font-size:14px; opacity:.75; min-height:20px; padding:0 16px; }
+  .btns { display:flex; gap:12px; padding:16px; }
+  .btn { flex:1; display:block; padding:22px 8px; border-radius:16px; font-size:18px; font-weight:600; border:0; color:#fff; cursor:pointer; }
+  .cam { background:#ff8c42; } .gal { background:#4c8df0; } .send { background:#2fb36b; width:calc(100% - 32px); margin:0 16px; flex:none; }
+  .btn:disabled { opacity:.4; }
+  input[type=file] { display:none; }
+  #preview { margin:8px 16px; border-radius:16px; min-height:180px; display:flex; align-items:center; justify-content:center;
+    background-color:#ddd; background-image:linear-gradient(45deg,#bbb 25%,transparent 25%,transparent 75%,#bbb 75%),linear-gradient(45deg,#bbb 25%,transparent 25%,transparent 75%,#bbb 75%);
+    background-size:24px 24px; background-position:0 0,12px 12px; }
+  #preview canvas { max-width:100%; max-height:46vh; }
+  #preview .hint { color:#333; font-size:15px; padding:20px; }
+  .row { padding:10px 20px; font-size:15px; display:flex; align-items:center; gap:10px; }
+  .row input { flex:1; }
+.seg { display:flex; flex:1; gap:8px; } .seg button { flex:1; padding:10px; border-radius:10px; border:1px solid #567; background:none; color:#fff; font-size:15px; }
+  .seg button.on { background:#4c8df0; border-color:#4c8df0; }
+  .link { background:none; border:0; color:#9ab; text-decoration:underline; font-size:14px; margin:22px 0 30px; }
+</style>
+</head>
+<body>
+<header>🎨 아이 그림 보내기</header>
+<div id="status">프로젝터에 연결하는 중…</div>
+
+<div class="btns">
+  <label class="btn cam">📷 사진 찍기<input id="cam" type="file" accept="image/*" capture="environment"></label>
+  <label class="btn gal">🖼️ 사진첩<input id="gal" type="file" accept="image/*"></label>
+</div>
+
+<div id="preview"><div class="hint">흰 종이에 그린 그림을 밝은 곳에서 찍어 주세요.<br>종이 배경은 자동으로 지워져요.</div></div>
+<div class="row" id="tol-row" style="display:none">배경 지우기 <input id="tol" type="range" min="0" max="100" value="50"> 강하게</div>
+<div class="row" id="face-row" style="display:none">그림이 보는 쪽
+  <span class="seg"><button data-f="-1">◀ 왼쪽</button><button data-f="1" class="on">오른쪽 ▶</button></span></div>
+<button id="send" class="btn send" disabled>프로젝터로 보내기</button>
+<button id="clear" class="link">프로젝터의 그림 모두 지우기</button>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="drawings.js"></script>
+<script>
+(function () {
+  var to = (location.search.match(/[?&]to=([\w-]+)/) || [])[1];
+  var st = document.getElementById('status'), pv = document.getElementById('preview'),
+      sendBtn = document.getElementById('send'), tol = document.getElementById('tol'), tolRow = document.getElementById('tol-row');
+  var face = 1, img = null, out = null, conn = null, peer = null, pending = null;
+
+  function status(t) { st.textContent = t; }
+  if (!to) { status('프로젝터 화면의 QR 코드로 열어 주세요.'); }
+
+  function connect(cb) {
+    if (conn && conn.open) return cb(conn);
+    pending = cb;
+    if (!peer) {
+      peer = new Peer({ debug: 0 });
+      peer.on('error', function (e) { status('연결이 안 돼요: 프로젝터에서 PLamp가 켜져 있는지 확인해 주세요. (' + (e && e.type) + ')'); sendBtn.disabled = !out; });
+      peer.on('open', function () { open(); });
+    } else if (peer.open) open();
+    function open() {
+      conn = peer.connect(to, { reliable: true });
+      conn.on('open', function () { status('프로젝터와 연결됐어요 ✅'); var p = pending; pending = null; if (p) p(conn); });
+      conn.on('data', function (m) {
+        if (m && m.t === 'ok') { status('보냈어요! 프로젝터에 그림이 ' + m.count + '개 있어요 🐠'); sendBtn.textContent = '프로젝터로 보내기'; sendBtn.disabled = !out; }
+      });
+      conn.on('close', function () { conn = null; });
+    }
+  }
+  if (to) connect(function (c) { c.send({ t: 'hello' }); });
+
+  function render() {
+    if (!img) return;
+    out = PLampDraw.cutout(img, +tol.value);
+    pv.innerHTML = '';
+    if (!out) { pv.innerHTML = '<div class="hint">그림을 찾지 못했어요. 배경 지우기를 약하게 해 보세요.</div>'; sendBtn.disabled = true; return; }
+    pv.appendChild(out); sendBtn.disabled = !to;
+  }
+  function onFile(e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    pv.innerHTML = '<div class="hint">그림을 오려내는 중…</div>';
+    PLampDraw.fileToImage(f, function (err, im) {
+      if (err) { pv.innerHTML = '<div class="hint">사진을 열 수 없어요.</div>'; return; }
+      img = im; tolRow.style.display = ''; document.getElementById('face-row').style.display = ''; setTimeout(render, 30);
+    });
+    e.target.value = '';
+  }
+  document.getElementById('cam').addEventListener('change', onFile);
+  document.getElementById('gal').addEventListener('change', onFile);
+  var tt = null;
+  tol.addEventListener('input', function () { clearTimeout(tt); tt = setTimeout(render, 120); });
+
+  sendBtn.addEventListener('click', function () {
+    if (!out || !to) return;
+    sendBtn.disabled = true; sendBtn.textContent = '보내는 중…';
+    var data = out.toDataURL('image/png');
+    connect(function (c) { c.send({ t: 'add', img: data, face: face }); });
+  });
+  var segBtns = document.querySelectorAll('.seg button');
+  for (var i = 0; i < segBtns.length; i++) segBtns[i].addEventListener('click', function () {
+    for (var j = 0; j < segBtns.length; j++) segBtns[j].className = '';
+    this.className = 'on'; face = +this.getAttribute('data-f');
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    if (!to || !confirm('프로젝터에 있는 그림을 모두 지울까요?')) return;
+    connect(function (c) { c.send({ t: 'clear' }); });
+  });
+})();
+</script>
+</body>
+</html>
